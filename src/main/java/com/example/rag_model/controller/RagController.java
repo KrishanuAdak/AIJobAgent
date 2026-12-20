@@ -16,22 +16,27 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.example.rag_model.chat_service.ChatService;
+import com.example.rag_model.chat_service.JobPostingService;
 import com.example.rag_model.chat_service.ProfessionalProfileService;
+import com.example.rag_model.dto.jobs.JobDescriptionRequest;
 import com.example.rag_model.dto.profilerecords.ProfessionalProfileDTO;
+import com.example.rag_model.entity.JobPosting;
 import com.example.rag_model.entity.ProfessionalProfile;
 import com.example.rag_model.ingestion.DocumentExtractionService;
 import com.example.rag_model.profilesearch.ProfileSearchService;
 
 @RestController
 public class RagController {
+    private final JobPostingService jobPostingService;
     private final ChatService chatService;
     private final DocumentExtractionService documentExtractionService;
     private final ProfessionalProfileService professionalProfileService;
     private final ProfileSearchService profileSearchService;
 
-    public RagController(ChatService chatService, DocumentExtractionService documentExtractionService,
+    public RagController(JobPostingService jobPostingService, ChatService chatService, DocumentExtractionService documentExtractionService,
             ProfessionalProfileService professionalProfileService, ProfileSearchService profileSearchService) {
         this.chatService = chatService;
+        this.jobPostingService = jobPostingService;
         this.documentExtractionService = documentExtractionService;
         this.professionalProfileService = professionalProfileService;
         this.profileSearchService = profileSearchService;
@@ -133,6 +138,36 @@ public ResponseEntity<List<ProfessionalProfile>> searchProfiles(
             );
 
     return ResponseEntity.ok(profiles);
+}
+
+@PostMapping(
+    value = "/jobs/extract",
+    consumes = MediaType.APPLICATION_JSON_VALUE
+)
+public ResponseEntity<?> extractJobDescription(
+        @RequestBody JobDescriptionRequest request) {
+
+    try {
+
+        JobPosting savedJob = jobPostingService.extractAndSave(
+                request.jobDescription(),
+                request.source(),
+                request.sourceUrl()
+        );
+
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(savedJob);
+
+    } catch (IllegalArgumentException e) {
+
+        return ResponseEntity.badRequest()
+                .body(e.getMessage());
+
+    } catch (Exception e) {
+
+        return ResponseEntity.internalServerError()
+                .body("Failed to process job description.");
+    }
 }
 
 }
